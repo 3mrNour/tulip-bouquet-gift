@@ -89,18 +89,23 @@ const P = {
   // then the bouquet appears and the 12 pink tulips gather asynchronously.
   STORY: {
     LINES: [
-      "احلى من طلعت بيه السنادي",
-      "بروكتي",
-      "احبك",
-      "والسنادي وكل سنة وانتي حبيبتي"
+      "??? ??? ???? ???",
+      "???? ???? ???? ????? ????????",
+      "?????? ??????? ????? ???? ?????",
+      "??????",
+      "????",
+      "?",
+      "?? ??? ????? ????? ????????",
+      "???? ??? ?????? ???? ???? ????? 3<",
     ],
+    HEART_LINE: 5,
     LINE_START: 0.25, LINE_HOLD: 1.55, LINE_FADE: 0.50, LINE_OVERLAP: 0.50,
     TEXT_HEIGHT: 1.65, TEXT_WIDTH: 4.40, TEXT_STEP: 2, TEXT_CENTER: [0.75, 0.9, 2.2]
   },
   ENTRANCE: {
-    BOUQUET_START: 7.80, BOUQUET_DUR: 0.80,
-    TULIP_START: 8.10, TULIP_STAGGER: 0.34, TULIP_DUR: 1.55,
-    PETAL_START: 11.50, PETAL_FADE: 2.00, AMBIENT_FADE: 1.20
+    BOUQUET_START: 15.10, BOUQUET_DUR: 0.80,
+    TULIP_START: 15.40, TULIP_STAGGER: 0.34, TULIP_DUR: 1.55,
+    PETAL_START: 18.80, PETAL_FADE: 2.00, AMBIENT_FADE: 1.20
   },
   TOKENS: [
     [" "," "," "], ["(;)","tulip()","tulip{}bloom()"],
@@ -722,11 +727,36 @@ function wrapStoryLine(ctx,line,maxWidth){
   if(current) rows.push(current);
   return rows;
 }
+function drawHeart(ctx,cx,cy,size){
+  ctx.save();
+  ctx.translate(cx,cy);
+  ctx.beginPath();
+  const n=220;
+  for(let i=0;i<=n;i++){
+    const t=(i/n)*Math.PI*2;
+    const x=16*Math.pow(Math.sin(t),3);
+    const y=13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t);
+    const px=x*size, py=-y*size;
+    if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
 function rasterizeStoryText(message){
-  const fontSize=150, family='"Segoe UI", Tahoma, "Noto Naskh Arabic", Arial, sans-serif';
+  const fontSize=150, family='"Geeza Pro","Noto Naskh Arabic","Noto Sans Arabic","Dubai","Cairo","SF Arabic","Segoe UI","Tahoma",sans-serif';
+  const trimmed=String(message).trim();
+  if(trimmed==="?" || trimmed==="?"){
+    const c=document.createElement("canvas");
+    c.width=900; c.height=700;
+    const ctx=c.getContext("2d",{willReadFrequently:true});
+    ctx.fillStyle="#fff";
+    drawHeart(ctx,c.width/2,c.height/2+20,18);
+    return {pixels:ctx.getImageData(0,0,c.width,c.height).data,width:c.width,height:c.height};
+  }
   const measure=document.createElement("canvas").getContext("2d");
   measure.font=`${fontSize}px ${family}`;
-  const rows=String(message).split("\n").flatMap(l=>wrapStoryLine(measure,l,1200));
+  const rows=trimmed.split("\n").flatMap(l=>wrapStoryLine(measure,l,1200));
   const c=document.createElement("canvas");
   c.width=1400; c.height=Math.max(260,rows.length*Math.round(fontSize*1.35)+40);
   const ctx=c.getContext("2d",{willReadFrequently:true});
@@ -808,6 +838,7 @@ uniform float uFocal, uWidth, uHeight, uTime, uBloomScale, uSwayScale, uEntrance
 uniform float uBouquetReveal;
 uniform vec2 uLineState[${P.STORY.LINES.length}];
 uniform vec3 uTextCenter;
+uniform int uHeartLine;
 out vec3 vShade;
 out float vDepth, vMaterial;
 const float DIST = 17.0, CENTER_H = -0.55, SUN_SHIFT = -0.891;
@@ -858,7 +889,12 @@ void main(){
     vec3 outward = normalize(rel + vec3(0.001,0.15,0.0));
     vec3 drift = outward*(textScatter*1.4 + (1.0-textAppear)*0.35)
                + vec3(0.0, textScatter*0.3, textScatter*0.6);
-    pos = center + (rotateAxis(rel, textAxis, textYaw) + drift)*(0.92 + 0.08*textAppear);
+    float pulse = 1.0;
+    if(lineIdx == uHeartLine){
+      float beat = sin(uTime*8.4);
+      pulse = 1.0 + 0.13*max(beat,0.0)*max(beat,0.0)*textAppear*(1.0-textScatter);
+    }
+    pos = center + (rotateAxis(rel, textAxis, textYaw) + drift)*((0.92 + 0.08*textAppear)*pulse);
     textFade = textAppear;
   } else {
     bool isPetal = aMisc.y < -0.5;
@@ -1261,7 +1297,7 @@ async function init(){
 
   // Uniform location caches
   function locs(p,names){ const o={}; for(const n of names) o[n]=gl.getUniformLocation(p,n); return o; }
-  const pointUniforms=["uTurn","uItemTex","uEnterTex","uKeyLight","uFocal","uWidth","uHeight","uTime","uBloomScale","uSwayScale","uEntrance","uBouquetReveal","uLineState","uTextCenter"];
+  const pointUniforms=["uTurn","uItemTex","uEnterTex","uKeyLight","uFocal","uWidth","uHeight","uTime","uBloomScale","uSwayScale","uEntrance","uBouquetReveal","uLineState","uTextCenter","uHeartLine"];
   const Ld=locs(progDepth,pointUniforms);
   const La=locs(progAccum,[...pointUniforms,"uDepthTex","uFrontEps"]);
   const Lb=locs(progBlur,["uDepthTex","uGrid","uDir","uRadius"]);
@@ -1295,6 +1331,7 @@ async function init(){
     gl.uniform1f(L.uBouquetReveal,smoothstep(E.BOUQUET_START,E.BOUQUET_START+E.BOUQUET_DUR,time));
     gl.uniform2fv(L.uLineState,lineStates);
     gl.uniform3fv(L.uTextCenter,S.TEXT_CENTER);
+    gl.uniform1i(L.uHeartLine, Number.isInteger(S.HEART_LINE)?S.HEART_LINE:-1);
   }
   function drawPoints(){
     gl.bindVertexArray(bouquetVAO); gl.drawArrays(gl.POINTS,0,bouquet.count);
