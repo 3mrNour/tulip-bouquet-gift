@@ -1142,7 +1142,7 @@ function buildDustAtlas(size){
 function nextFrame(){ return new Promise(r=>requestAnimationFrame(r)); }
 async function init(){
   const loading=document.getElementById("loading");
-  const step=async msg=>{ loading.textContent=msg; await nextFrame(); };
+  const showStage=async msg=>{ loading.textContent=msg; await nextFrame(); };
   const isTouch=navigator.maxTouchPoints>0||matchMedia("(pointer: coarse)").matches;
   const outW=Math.round(P.WIDTH*(isTouch?P.MOBILE_SCALE:1));
   const outH=Math.round(P.HEIGHT*(isTouch?P.MOBILE_SCALE:1));
@@ -1171,7 +1171,7 @@ async function init(){
   const focal=P.WIDTH*P.CAMERA_DISTANCE/P.VIEW_WIDTH;
   const spacing=0.97*cellW/focal*P.CAMERA_DISTANCE;
 
-  await step("FOR YOU…");
+  await showStage("FOR YOU…");
   const bouquet=new Builder(spacing);
   const bouquetData=bouquet.data(isTouch?2:1);
   const entrance=planEntrance(bouquet.items);
@@ -1186,7 +1186,7 @@ async function init(){
   const bloomBase=tulipItems.reduce((s,it)=>s+it.open0,0)/tulipItems.length;
 
   // Programs
-  await step("Gathering tulips…");
+  await showStage("Gathering tulips…");
   const progDepth=program(gl,VS_POINTS,FS_DEPTH);
   const progAccum=program(gl,VS_POINTS,FS_ACCUM);
   const progBlur=program(gl,VS_QUAD,FS_BLUR);
@@ -1216,7 +1216,7 @@ async function init(){
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
 
   // Item & dust buffers
-  await step("Painting letters…");
+  await showStage("Painting letters…");
   const itemTex=makeTex(gl,bouquet.items.length,1,gl.RGBA32F,gl.RGBA,gl.FLOAT,itemData);
   const enterTex=makeTex(gl,bouquet.items.length*4,1,gl.RGBA32F,gl.RGBA,gl.FLOAT,entrance.data);
   const dustRNG=new RNG(P.SEED+1);
