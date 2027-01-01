@@ -39,21 +39,44 @@
     background: #050505; transition: opacity .6s ease;
   }
   #loading.hidden { opacity: 0; pointer-events: none; }
-  #tiltBtn {
-    position: absolute; right: 5%; bottom: 4%;
-    display: none; padding: 9px 15px;
-    border: 1px solid #7a524c; border-radius: 999px;
-    background: rgba(28,14,16,.72); color: #f2cfc6;
-    font: 12px/1.3 system-ui, Tahoma, sans-serif; cursor: pointer;
+  #cover {
+    position: absolute; inset: 0; z-index: 2;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 34px;
+    background: radial-gradient(circle at 50% 42%, #1c1014 0%, #050505 70%);
+    transition: opacity .8s ease;
   }
+  #cover.hidden { opacity: 0; pointer-events: none; }
+  #coverTitle {
+    color: #f7d9d2; font: 400 clamp(28px, 8vw, 52px)/1.4 "Geeza Pro", "Noto Naskh Arabic", "Noto Sans Arabic", "Dubai", "Cairo", "SF Arabic", "Segoe UI", Tahoma, sans-serif;
+    white-space: nowrap;
+  }
+  .beat { display: inline-block; color: #f06a80; animation: heartbeat 2.2s ease-in-out infinite; }
+  @keyframes heartbeat {
+    0%, 100% { transform: scale(1); }
+    10% { transform: scale(1.32); }
+    20% { transform: scale(1); }
+    32% { transform: scale(1.2); }
+    45% { transform: scale(1); }
+  }
+  #openBtn {
+    padding: 12px 28px;
+    border: 1px solid #a56b66; border-radius: 999px;
+    background: rgba(72,28,34,.72); color: #f9e2dc;
+    font: 400 16px/1.4 "Geeza Pro", "Noto Naskh Arabic", "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+    cursor: pointer;
+  }
+  #openBtn:active { transform: scale(.97); }
 </style>
 </head>
 <body>
 <div id="stage">
   <canvas id="gl"></canvas>
   <div id="hud"><span>diamondart.dev</span><span class="dim" id="line2">tulips 12   bloom  100%</span><span class="dim" id="line3">letters 0</span></div>
-  <button id="tiltBtn" type="button" lang="ar" dir="rtl">فعّل حركة الموبايل</button>
   <div id="loading">FOR YOU…</div>
+  <div id="cover">
+    <div id="coverTitle" lang="ar" dir="rtl"><span class="beat">❤</span> بروكتي <span class="beat">❤</span></div>
+    <button id="openBtn" type="button" lang="ar" dir="rtl">فتح الهدية</button>
+  </div>
 </div>
 <script>
 "use strict";
@@ -1359,25 +1382,18 @@ async function init(){
     my=((e.clientY-r.top)/r.height-0.5)*2;
   });
   stage.addEventListener("pointerleave",()=>{ mx=0; my=0; });
-  if(P.MOTION.ENABLED && typeof DeviceOrientationEvent!=="undefined"){
-    const startTilt=()=>phoneTiltInput((x,y)=>{ tiltActive=true; tiltX=x; tiltY=y; });
-    if(isTouch && typeof DeviceOrientationEvent.requestPermission==="function"){
-      const btn=document.getElementById("tiltBtn");
-      btn.style.display="block";
-      btn.addEventListener("click",async()=>{
-        let granted=false;
-        try{ granted=await DeviceOrientationEvent.requestPermission()==="granted"; }
-        catch(err){ if(!(err instanceof DOMException)) throw err; }
-        if(granted) startTilt();
-        btn.style.display="none";
-      });
-    } else startTilt();
+  const startTilt=()=>phoneTiltInput((x,y)=>{ tiltActive=true; tiltX=x; tiltY=y; });
+  const needsMotionPermission=P.MOTION.ENABLED && typeof DeviceOrientationEvent!=="undefined"
+    && isTouch && typeof DeviceOrientationEvent.requestPermission==="function";
+  if(P.MOTION.ENABLED && typeof DeviceOrientationEvent!=="undefined" && !needsMotionPermission){
+    startTilt();
   }
   const readBuf=hasFloat?new Float32Array(cols*rows*4):null;
   let readOK=hasFloat, frame=0;
-  const start=performance.now();
+  let start=null;
 
   function render(now){
+    if(start===null) start=now;
     const time=(now-start)/1000;
     const cfg=tiltActive?P.MOTION:P.PARALLAX;
     const aimX=tiltActive?tiltX:mx, aimY=tiltActive?tiltY:my;
@@ -1486,7 +1502,21 @@ async function init(){
     requestAnimationFrame(render);
   }
   loading.classList.add("hidden");
-  requestAnimationFrame(render);
+  const cover=document.getElementById("cover");
+  const openBtn=document.getElementById("openBtn");
+  const begin=()=>{
+    cover.classList.add("hidden");
+    requestAnimationFrame(render);
+  };
+  openBtn.addEventListener("click",async()=>{
+    if(needsMotionPermission){
+      try{
+        const granted=await DeviceOrientationEvent.requestPermission()==="granted";
+        if(granted) startTilt();
+      }catch(err){ if(!(err instanceof DOMException)) throw err; }
+    }
+    begin();
+  },{once:true});
 }
 init().catch(e=>{ console.error(e); document.getElementById("loading").textContent="Error: "+e.message; });
 </script>
